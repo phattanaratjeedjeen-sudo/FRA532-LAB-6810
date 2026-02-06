@@ -30,6 +30,7 @@ install(PROGRAMS
   scripts/dummy_script.py
   scripts/robot_pose.py
   scripts/wheel_pose.py
+  scripts/wheel_pose2.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -50,6 +51,8 @@ install(TARGETS
 ################ INSTALL LAUNCH, ETC #################
 install(DIRECTORY
   # add directories here
+  launch
+  rviz
   DESTINATION share/${PROJECT_NAME})
 
 ament_package()

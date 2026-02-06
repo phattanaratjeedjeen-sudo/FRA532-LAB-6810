@@ -15,7 +15,7 @@ class DummyNode(Node):
         self.tf_broadcaster = TransformBroadcaster(self)
         self.static_tf_broadcaster = StaticTransformBroadcaster(self)
         self.pub_static_tf()
-        self.get_logger().info('odom_pub: run')
+        self.get_logger().info('odom_pub: begin')
 
 
     def pub_static_tf(self):
