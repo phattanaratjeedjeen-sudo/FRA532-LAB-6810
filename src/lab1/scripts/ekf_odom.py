@@ -2,10 +2,12 @@
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import JointState, Imu
-from geometry_msgs.msg import Pose2D, Twist
-from tf_transformations import euler_from_quaternion
+from nav_msgs.msg import Odometry
+from tf_transformations import euler_from_quaternion, quaternion_from_euler
+from tf2_ros import TransformBroadcaster
+from geometry_msgs.msg import TransformStamped
 import numpy as np
-from math import sin, cos
+from math import sin, cos, sqrt
 
 r = 0.033 # wheel radius
 b = 0.16  # distance between wheels
@@ -14,12 +16,12 @@ b = 0.16  # distance between wheels
 Q = np.diag([0.001, 0.001, 0.001, 0.001, 0.001]) # x, y, theta, v, w
 
 # measurement noise covariance
-R_imu = np.diag([0.01, 0.01])               # theta, w
-R_odom = np.diag([0.05, 0.05])              # wl, wr
+R_imu = np.diag([0.1, 0.1])                 # theta, w
+R_odom = np.diag([0.05, 0.05, 0.01, 0.01])              # thetaR, thetaL, wR, wL
 
 def diffDriveModel(xEst, dt, u):
-    wL = u[0]   # left wheel angular velocity
-    wR = u[1]   # right wheel angular velocity
+    wR = u[2]   # right wheel angular velocity
+    wL = u[3]   # left wheel angular velocity
     x  = xEst[0]
     y  = xEst[1]
     theta = xEst[2]
@@ -30,7 +32,7 @@ def diffDriveModel(xEst, dt, u):
     yN = y + v * sin(theta) * dt
     thetaN = theta + w * dt
     vN = 0.5 * r * (wR + wL)
-    wN = (b / r) * (wR - wL)
+    wN = (r / b) * (wR - wL)
     return np.array([xN, yN, thetaN, vN, wN])
 
 def jacobian_F(xEst, dt):
@@ -64,12 +66,11 @@ def ekf_update_imu(xPred, PPred, z):
     return xUpd, PUpd
 
 def ekf_update_odom(xPred, PPred, z):
-    H = np.zeros((2, 5))
-    H[0,3] = 1.0  
-    H[0,4] = b/2
-    H[1,3] = 1.0
-    H[1,4] = -b/2
-    zN = H @ xPred
+    H = (1/r)*np.array([[0, 0, b, 0, 0],
+                        [0, 0,-b, 0, 0],
+                        [0, 0, 0, 2, b], 
+                        [0, 0, 0, 2,-b]])
+    zN = H @ xPred    
     y = z - zN
     S = H @ PPred @ H.T + R_odom
     K = PPred @ H.T @ np.linalg.inv(S)
@@ -81,25 +82,27 @@ class EKFOdomNode(Node):
     def __init__(self):
         super().__init__('ekf_odom_node')
         self.dt = 1/20 
-        self.z_wheel = np.zeros(2)  # wL, wR
-        self.z_imu = np.zeros(2)    # theta, w
+        self.z_wheel = None  # thetaR, thetaL, wR, wL
+        self.z_imu = None    # theta, w
         self.x = np.zeros(5)        # x, y, theta, v, w
-        self.P = np.eye(5) * 0.0001
+        self.P = np.eye(5) * 0.0001 # initial covariance
         self.wheelAvai = False
         self.imuAvai = False
 
-        self.create_subscription(JointState, 'joint_states', self.joint_state_callback, 10)
-        self.create_subscription(Imu, 'imu', self.imu_callback, 10)
+        self.create_subscription(JointState, '/joint_states', self.joint_state_callback, 10)
+        self.create_subscription(Imu, '/imu', self.imu_callback, 10)
         self.create_timer(self.dt, self.timer_callback)
-        self.pose_publisher = self.create_publisher(Pose2D, 'robot_pose', 10)
-        self.twist_publisher = self.create_publisher(Twist, 'robot_twist', 10)
+        self.odom_publisher = self.create_publisher(Odometry, 'odom', 10)
+        self.tf_broadcaster = TransformBroadcaster(self)
 
         self.get_logger().info("ekf odom: begin")
 
     def joint_state_callback(self, msg: JointState):
+        thetaL = msg.position[0]
+        thetaR = msg.position[1]
         wL = msg.velocity[0]
         wR = msg.velocity[1]
-        self.z_wheel = np.array([wL, wR])
+        self.z_wheel = np.array([thetaR, thetaL, wR, wL])
         self.wheelAvai = True
 
     def imu_callback(self, msg: Imu):
@@ -110,28 +113,48 @@ class EKFOdomNode(Node):
         self.imuAvai = True
         
     def timer_callback(self):
-        self.x, self.P = ekf_predict(self.x, self.P, self.z_wheel, self.dt) # (xEst, PEst, u, dt)
-        if self.imuAvai:
-            self.x, self.P = ekf_update_imu(self.x, self.P, self.z_imu)     # (xPred, PPred, z)
-            self.imuAvai = False
-        if self.wheelAvai:
-            self.x, self.P = ekf_update_odom(self.x, self.P, self.z_wheel)  # (xPred, PPred, z)
-            self.wheelAvai = False
-        self.pub_pose()
-        self.pub_twist()
+        if self.z_wheel is not None:
+            u = np.array([self.z_wheel[2], self.z_wheel[3]])
+            self.x, self.P = ekf_predict(self.x, self.P, u, self.dt) # (xEst, PEst, u, dt)
+            if self.imuAvai and self.z_imu is not None:
+                self.x, self.P = ekf_update_imu(self.x, self.P, self.z_imu)     # (xPred, PPred, z)
+                self.imuAvai = False
+            if self.wheelAvai:
+                self.x, self.P = ekf_update_odom(self.x, self.P, self.z_wheel)  # (xPred, PPred, z)
+                self.wheelAvai = False
+        self.pub_odom()
 
-    def pub_twist(self):
-        msg = Twist()
-        msg.linear.x = self.x[3]
-        msg.angular.z = self.x[4]
-        self.twist_publisher.publish(msg)
+    def pub_odom(self):
+        msg = Odometry()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = 'odom'
+        msg.child_frame_id = 'base_link'
+        # Set pose
+        msg.pose.pose.position.x = self.x[0]
+        msg.pose.pose.position.y = self.x[1]
+        q = quaternion_from_euler(0, 0, self.x[2])
+        msg.pose.pose.orientation.x = q[0]
+        msg.pose.pose.orientation.y = q[1]
+        msg.pose.pose.orientation.z = q[2]
+        msg.pose.pose.orientation.w = q[3]
+        # Set twist
+        msg.twist.twist.linear.x = self.x[3]
+        msg.twist.twist.angular.z = self.x[4]
+        self.odom_publisher.publish(msg)
+        self.publish_tf(msg)
 
-    def pub_pose(self):
-        msg = Pose2D()
-        msg.x = self.x[0]
-        msg.y = self.x[1]
-        msg.theta = self.x[2]
-        self.pose_publisher.publish(msg)
+    def publish_tf(self, odom_msg: Odometry):
+        t = TransformStamped()
+        t.header.stamp = self.get_clock().now().to_msg()
+        t.header.frame_id = 'odom'
+        t.child_frame_id = 'base_link'
+        t.transform.translation.x = odom_msg.pose.pose.position.x
+        t.transform.translation.y = odom_msg.pose.pose.position.y
+        t.transform.rotation.x = odom_msg.pose.pose.orientation.x
+        t.transform.rotation.y = odom_msg.pose.pose.orientation.y
+        t.transform.rotation.z = odom_msg.pose.pose.orientation.z
+        t.transform.rotation.w = odom_msg.pose.pose.orientation.w
+        self.tf_broadcaster.sendTransform(t)
 
 
 def main(args=None):

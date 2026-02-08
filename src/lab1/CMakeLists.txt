@@ -27,10 +27,10 @@ ament_python_install_package(${PROJECT_NAME})
 
 # Install Python executables
 install(PROGRAMS
-  scripts/dummy_script.py
-  scripts/robot_pose.py
-  scripts/wheel_pose.py
-  scripts/wheel_pose2.py
+  scripts/path.py
+  scripts/wheel_odom.py
+  scripts/ekf_odom.py
+  scripts/slam_odom.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -53,6 +53,7 @@ install(DIRECTORY
   # add directories here
   launch
   rviz
+  config
   DESTINATION share/${PROJECT_NAME})
 
 ament_package()
