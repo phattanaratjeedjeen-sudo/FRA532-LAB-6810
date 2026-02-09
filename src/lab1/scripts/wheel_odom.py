@@ -7,21 +7,49 @@ from tf_transformations import quaternion_from_euler
 from tf2_ros import TransformBroadcaster
 from geometry_msgs.msg import TransformStamped
 import numpy as np
-from math import sin, cos, atan2
+import math
 
 
-x = np.array([0.0, 0.0, 0.0, 0.0, 0.0])    # x, y, yaw, v, yaw_rate
-u = np.array([0.0, 0.0])         # angle_left, angle_right
 w = 0.16/2                       # half distance between wheels   
 rho = 0.066/2                    # wheel radius
+
+def diffDrive(u_current, u_prev, x_prev, dt, rho, w):
+    """Calculate differential drive odometry
+    Args:
+        u_current: current wheel positions [left, right]
+        u_prev: previous wheel positions [left, right]
+        x_prev: previous state [x, y, yaw, v, yaw_rate]
+        dt: time step
+        rho: wheel radius
+        w: half distance between wheels
+    Returns:
+        x: new state [x, y, yaw, v, yaw_rate]
+    """
+    dthetaL = u_current[0,0] - u_prev[0,0]  # left wheel delta
+    dthetaR = u_current[1,0] - u_prev[1,0]  # right wheel delta
+    
+    x = x_prev[0,0] + 0.5*rho*(dthetaL - dthetaR)*math.cos(x_prev[2,0])  # x
+    y = x_prev[1,0] + 0.5*rho*(dthetaL - dthetaR)*math.sin(x_prev[2,0])  # y
+    yaw = x_prev[2,0] + (0.5*rho/w)*-(dthetaL + dthetaR)                   # yaw
+    yaw = math.atan2(math.sin(yaw), math.cos(yaw))
+    
+    s = math.sqrt(x**2 + y**2)
+    s_prev = math.sqrt(x_prev[0,0]**2 + x_prev[1,0]**2)
+    ds = s - s_prev
+    v = ds / dt                                                       # v
+    w = (yaw - x_prev[2,0]) / dt                                      # yaw_rate
+    
+    return np.array([ [x], [y], [yaw], [v], [w] ])
 
 class wheelOdomNode(Node):
     def __init__(self):
         super().__init__('wheel_odom_node')
         self.dt = 1/20
         self.first_msg = True
-        self.u_o = np.array([0.0, 0.0])
-        self.x_o = np.array([0.0, 0.0, 0.0, 0.0, 0.0])
+        self.u = np.zeros((2,1))     
+        self.u_o = np.array([[0.0], [0.0]])
+        self.x = np.array([[0.0], [0.0], [0.0], [0.0], [0.0]])
+        self.x_o = np.array([[0.0], [0.0], [0.0], [0.0], [0.0]])
         self.tf_broadcaster = TransformBroadcaster(self)
         self.create_subscription(JointState, '/joint_states', self.joint_state_callback, 10)
         self.create_timer(self.dt, self.timer_callback)
@@ -30,22 +58,17 @@ class wheelOdomNode(Node):
 
 
     def joint_state_callback(self, msg: JointState):
-        u[0] = msg.position[0]
-        u[1] = -msg.position[1]
+        self.u[0, 0] = msg.position[0]   # left wheel
+        self.u[1, 0] = -msg.position[1]  # right wheel
         if self.first_msg:
-            self.u_o = u.copy()
+            self.u_o = self.u.copy()
             self.first_msg = False
 
 
     def timer_callback(self):
-        delta1 = u[0] - self.u_o[0]
-        delta2 = u[1] - self.u_o[1]
-        x[0] = self.x_o[0] + 0.5*rho*(delta2 - delta1)*cos(self.x_o[2]) # x
-        x[1] = self.x_o[1] + 0.5*rho*(delta2 - delta1)*sin(self.x_o[2]) # y
-        yaw = self.x_o[2] + (0.5*rho/w)*-(delta2 + delta1)              # yaw
-        x[2] = atan2(sin(yaw), cos(yaw))                                # normalize to [-pi, pi]
-        self.u_o = u.copy()
-        self.x_o = x.copy()
+        self.x = diffDrive(self.u, self.u_o, self.x_o, self.dt, rho, w)
+        self.u_o = self.u.copy()
+        self.x_o = self.x.copy()
         self.pub_odom()
 
 
@@ -55,13 +78,17 @@ class wheelOdomNode(Node):
         msg.header.frame_id = 'odom'
         msg.child_frame_id = '/base_link'
         # Set pose
-        msg.pose.pose.position.x = -x[0]
-        msg.pose.pose.position.y = -x[1]
-        q = quaternion_from_euler(0, 0, x[2])
+        msg.pose.pose.position.x = self.x[0, 0]
+        msg.pose.pose.position.y = self.x[1, 0]
+        q = quaternion_from_euler(0, 0, self.x[2, 0])
         msg.pose.pose.orientation.x = q[0]
         msg.pose.pose.orientation.y = q[1]
         msg.pose.pose.orientation.z = q[2]
         msg.pose.pose.orientation.w = q[3]
+
+        msg.twist.twist.linear.x = self.x[3, 0]
+        msg.twist.twist.angular.z = self.x[4, 0]
+
         self.odom_publisher.publish(msg)
         self.publish_tf(msg)
 

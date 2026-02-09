@@ -20,7 +20,7 @@ class PathNode(Node):
 
     def publish_path(self, odom_msg: Odometry):
         pose = PoseStamped()
-        pose.header.stamp = odom_msg.header.stamp
+        pose.header.stamp = self.get_clock().now().to_msg()
         pose.header.frame_id = odom_msg.header.frame_id
         pose.pose.position.x = odom_msg.pose.pose.position.x
         pose.pose.position.y = odom_msg.pose.pose.position.y
@@ -29,7 +29,7 @@ class PathNode(Node):
         pose.pose.orientation.z = odom_msg.pose.pose.orientation.z
         pose.pose.orientation.w = odom_msg.pose.pose.orientation.w
 
-        self.path.header.stamp = odom_msg.header.stamp
+        self.path.header.stamp = self.get_clock().now().to_msg()
         self.path.header.frame_id = odom_msg.header.frame_id
         self.path.poses.append(pose)
         self.path_publisher.publish(self.path)
