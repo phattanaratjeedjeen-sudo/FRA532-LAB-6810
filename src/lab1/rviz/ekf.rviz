@@ -116,7 +116,7 @@ Visualization Manager:
       Head Length: 0.20000000298023224
       Length: 0.30000001192092896
       Line Style: Billboards
-      Line Width: 0.009999999776482582
+      Line Width: 0.05000000074505806
       Name: Path
       Offset:
         X: 0
@@ -133,7 +133,7 @@ Visualization Manager:
         Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /path
+        Value: /ekf/path
       Value: true
     - Class: rviz_default_plugins/TF
       Enabled: true
@@ -142,9 +142,11 @@ Visualization Manager:
         All Enabled: true
         base_link:
           Value: true
+        base_scan:
+          Value: true
         odom:
           Value: true
-      Marker Scale: 1
+      Marker Scale: 5
       Name: TF
       Show Arrows: false
       Show Axes: true
@@ -152,7 +154,8 @@ Visualization Manager:
       Tree:
         odom:
           base_link:
-            {}
+            base_scan:
+              {}
       Update Interval: 0
       Value: true
   Enabled: true
@@ -210,11 +213,11 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Scale: 498.23431396484375
+      Scale: 37.336669921875
       Target Frame: <Fixed Frame>
       Value: TopDownOrtho (rviz_default_plugins)
-      X: 0.3337341845035553
-      Y: -0.3744952082633972
+      X: 8.13950252532959
+      Y: -7.692336559295654
     Saved:
       - Angle: 0
         Class: rviz_default_plugins/TopDownOrtho
@@ -226,11 +229,11 @@ Visualization Manager:
         Invert Z Axis: false
         Name: TopDownOrtho
         Near Clip Distance: 0.009999999776482582
-        Scale: 498.23431396484375
+        Scale: 37.336669921875
         Target Frame: <Fixed Frame>
         Value: TopDownOrtho (rviz_default_plugins)
-        X: 0.3337341845035553
-        Y: -0.3744952082633972
+        X: 8.13950252532959
+        Y: -7.692336559295654
 Window Geometry:
   Displays:
     collapsed: false

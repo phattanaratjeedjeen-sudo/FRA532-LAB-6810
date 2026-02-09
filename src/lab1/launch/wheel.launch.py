@@ -42,6 +42,15 @@ def generate_launch_description():
         parameters=[{'use_sim_time': use_sim_time}]
     )
     
+    tf_node = Node(
+        package=package_name,
+        executable='robot_tf.py',
+        name='robot_tf_node',
+        namespace='wheel',
+        output='screen',
+        parameters=[{'use_sim_time': use_sim_time}]
+    )
+
     rviz = ExecuteProcess(
         cmd=['rviz2', '-d', rviz_path, '--ros-args', '-p', 'use_sim_time:=true'],
         output='screen',
@@ -50,6 +59,7 @@ def generate_launch_description():
     launch_description.add_action(seq_arg)
     launch_description.add_action(bag_play)
     launch_description.add_action(odom_node)
+    launch_description.add_action(tf_node)
     launch_description.add_action(path_node)
     launch_description.add_action(rviz)
 

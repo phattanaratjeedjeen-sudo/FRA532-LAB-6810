@@ -4,8 +4,6 @@ from rclpy.node import Node
 from sensor_msgs.msg import JointState, Imu
 from nav_msgs.msg import Odometry
 from tf_transformations import euler_from_quaternion, quaternion_from_euler
-from tf2_ros import TransformBroadcaster
-from geometry_msgs.msg import TransformStamped
 import numpy as np
 import math
 
@@ -13,26 +11,30 @@ r = 0.033 # wheel radius
 b = 0.16  # distance between wheels
 
 # process noise covariance
-Q = np.diag([0.15, 0.15, math.radians(2), 0.1, 0.1])**2 # x, y, theta, v, w
+Q = np.diag([0.07, 0.07, math.radians(2), 0.05, 0.05])**2 # x, y, theta, v, w
 
 # measurement noise covariance
-R_imu = np.diag([math.radians(2), 0.1])**2       # theta, w
-R_odom = np.diag([0.05, 0.05])**2                # wR, wL
+R_imu = np.diag([math.radians(1.5), 0.03])**2                         # theta, w
+R_odom = np.diag([0.05, 0.05, math.radians(1.5), 0.07, 0.07])**2                # x, y, yaw, v, w
 
 def diffDriveModel(xEst, dt, u):
     wR = u[0,0]   
     wL = u[1,0]  
     x  = xEst[0,0]
     y  = xEst[1,0]
-    yawN = xEst[2,0]
+    yaw = xEst[2,0]
     v  = xEst[3,0]
     w  = xEst[4,0]
 
-    xN = x + v * math.cos(yawN) * dt
-    yN = y + v * math.sin(yawN) * dt
-    yawN = yawN + w * dt
+    xN = x + v * math.cos(yaw) * dt
+    yN = y + v * math.sin(yaw) * dt
+    yawN = yaw + w * dt
     vN = 0.5 * r * (wR + wL)
     wN = (r / b) * (wR - wL)
+
+    # if use this model: yaw oscillate
+    # vN = v
+    # wN = w
 
     return np.array([[xN], [yN], [yawN], [vN], [wN]])
 
@@ -67,10 +69,9 @@ def ekf_update_imu(xPred, PPred, z):
     return xUpd, PUpd
 
 
-def ekf_update_wheel(xPred, PPred, z):
+def ekf_update_odom(xPred, PPred, z):
     # measure wR, wL for v, w
-    H = np.array([[0, 0, 0, 1, b/2],
-                  [0, 0, 0, 1,-b/2]]) / r
+    H = np.eye(5)
     zN = H @ xPred
     y = z - zN
     S = H @ PPred @ H.T + R_odom
@@ -84,23 +85,35 @@ class EKFOdomNode(Node):
         super().__init__('ekf_odom_node')
         self.dt = 1/20 
         self.z_wheel = None             # wheel measurement: wR, wL
+        self.z_odom = None              # wheel odom measurement: x, y, yaw, v, w
         self.z_imu = None               # imu measurement: yaw, w
         self.u = np.zeros((2,1))        # control input: wR, wL
         self.x = np.zeros((5,1))        # states: x, y, yaw, v, w
         self.P = np.eye(5) * 0.0001     # initial covariance
-        self.wheelAvai = False
+        # self.wheelAvai = False
+        self.odomAvai = False
         self.imuAvai = False
         self.ns = self.get_namespace()
         if self.ns == '/':
             self.ns = None
 
-        self.create_subscription(JointState, '/joint_states', self.joint_state_callback, 10)
+        # self.create_subscription(JointState, '/joint_states', self.joint_state_callback, 10)
         self.create_subscription(Imu, '/imu', self.imu_callback, 10)
+        self.create_subscription(Odometry, '/wheel/odom', self.wheel_odom_callback, 10)
         self.create_timer(self.dt, self.timer_callback)
-        self.odom_publisher = self.create_publisher(Odometry, 'odom', 10)
-        self.tf_broadcaster = TransformBroadcaster(self)
+        self.odom_publisher = self.create_publisher(Odometry, '/ekf/odom', 10)
         self.get_logger().info("ekf_odom: begin")
 
+    
+    def wheel_odom_callback(self, msg: Odometry):
+        x = msg.pose.pose.position.x
+        y = msg.pose.pose.position.y
+        q = msg.pose.pose.orientation
+        (_, _, yaw) = euler_from_quaternion([q.x, q.y, q.z, q.w])
+        v = msg.twist.twist.linear.x
+        w = msg.twist.twist.angular.z
+        self.z_odom = np.array([[x], [y], [yaw], [v], [w]])
+        self.odomAvai = True
 
     def joint_state_callback(self, msg: JointState):
         wL = msg.velocity[0]
@@ -123,9 +136,9 @@ class EKFOdomNode(Node):
         if self.imuAvai and self.z_imu is not None:
             self.x, self.P = ekf_update_imu(self.x, self.P, self.z_imu)     
             self.imuAvai = False
-        if self.wheelAvai and self.z_wheel is not None:
-            self.x, self.P = ekf_update_wheel(self.x, self.P, self.z_wheel) 
-            self.wheelAvai = False
+        if self.odomAvai and self.z_odom is not None:
+            self.x, self.P = ekf_update_odom(self.x, self.P, self.z_odom) 
+            self.odomAvai = False
         self.pub_odom()
 
 
@@ -133,7 +146,7 @@ class EKFOdomNode(Node):
         msg = Odometry()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = 'odom'
-        msg.child_frame_id = f'{self.ns}/base_link' if self.ns else 'base_link'
+        msg.child_frame_id = 'base_link'
         # pose
         msg.pose.pose.position.x = self.x[0,0]
         msg.pose.pose.position.y = self.x[1,0]
@@ -147,21 +160,8 @@ class EKFOdomNode(Node):
         msg.twist.twist.angular.z = self.x[4,0]
 
         self.odom_publisher.publish(msg)
-        self.publish_tf(msg)
 
 
-    def publish_tf(self, odom_msg: Odometry):
-        t = TransformStamped()
-        t.header.stamp = self.get_clock().now().to_msg()
-        t.header.frame_id = 'odom'
-        t.child_frame_id = odom_msg.child_frame_id
-        t.transform.translation.x = odom_msg.pose.pose.position.x
-        t.transform.translation.y = odom_msg.pose.pose.position.y
-        t.transform.rotation.x = odom_msg.pose.pose.orientation.x
-        t.transform.rotation.y = odom_msg.pose.pose.orientation.y
-        t.transform.rotation.z = odom_msg.pose.pose.orientation.z
-        t.transform.rotation.w = odom_msg.pose.pose.orientation.w
-        self.tf_broadcaster.sendTransform(t)
 
 
 def main(args=None):

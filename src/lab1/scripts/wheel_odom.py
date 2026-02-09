@@ -1,11 +1,9 @@
 #!/usr/bin/python3
 import rclpy
 from rclpy.node import Node
-from sensor_msgs.msg import JointState, Imu
+from sensor_msgs.msg import JointState
 from nav_msgs.msg import Odometry
 from tf_transformations import quaternion_from_euler
-from tf2_ros import TransformBroadcaster
-from geometry_msgs.msg import TransformStamped
 import numpy as np
 import math
 
@@ -50,10 +48,9 @@ class wheelOdomNode(Node):
         self.u_o = np.array([[0.0], [0.0]])
         self.x = np.array([[0.0], [0.0], [0.0], [0.0], [0.0]])
         self.x_o = np.array([[0.0], [0.0], [0.0], [0.0], [0.0]])
-        self.tf_broadcaster = TransformBroadcaster(self)
         self.create_subscription(JointState, '/joint_states', self.joint_state_callback, 10)
         self.create_timer(self.dt, self.timer_callback)
-        self.odom_publisher = self.create_publisher(Odometry, 'odom', 10)
+        self.odom_publisher = self.create_publisher(Odometry, '/wheel/odom', 10)
         self.get_logger().info("wheel_odom_node: begin")
 
 
@@ -90,21 +87,6 @@ class wheelOdomNode(Node):
         msg.twist.twist.angular.z = self.x[4, 0]
 
         self.odom_publisher.publish(msg)
-        self.publish_tf(msg)
-
-    
-    def publish_tf(self, odom_msg: Odometry):
-        t = TransformStamped()
-        t.header.stamp = self.get_clock().now().to_msg()
-        t.header.frame_id = 'odom'
-        t.child_frame_id = '/base_link'
-        t.transform.translation.x = odom_msg.pose.pose.position.x
-        t.transform.translation.y = odom_msg.pose.pose.position.y
-        t.transform.rotation.x = odom_msg.pose.pose.orientation.x
-        t.transform.rotation.y = odom_msg.pose.pose.orientation.y
-        t.transform.rotation.z = odom_msg.pose.pose.orientation.z
-        t.transform.rotation.w = odom_msg.pose.pose.orientation.w
-        self.tf_broadcaster.sendTransform(t)
 
 
 def main(args=None):
