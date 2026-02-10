@@ -9,6 +9,7 @@ from ament_index_python.packages import get_package_share_directory
 def generate_launch_description():
     launch_description = LaunchDescription()
 
+    seq = LaunchConfiguration('seq')
     seq_arg = DeclareLaunchArgument(
         'seq',
         default_value='00',
@@ -16,10 +17,9 @@ def generate_launch_description():
     )
 
     package_name = "lab1"
-    rviz_path = os.path.join(get_package_share_directory(package_name), "rviz", "wheel.rviz")
     use_sim_time = True
-    seq = LaunchConfiguration('seq')
-    bag_path = [os.path.join(os.path.expanduser("~"), "mobile_robot", "FRA532_LAB1_DATASET"), '/fibo_floor3_seq', seq]
+    rviz_path = os.path.join(get_package_share_directory(package_name), "rviz", "wheel.rviz")
+    bag_path = [os.path.join(os.path.expanduser("~"), "FRA532-LAB-6810", "FRA532_LAB1_DATASET"), '/fibo_floor3_seq', seq]
         
     bag_play = ExecuteProcess(
         cmd=['ros2', 'bag', 'play', bag_path, '--clock',],
@@ -29,7 +29,7 @@ def generate_launch_description():
     odom_node = Node(
         package=package_name,
         executable='wheel_odom.py',
-        name=f'wheel_odom_node',
+        name='wheel_odom_node',
         output='screen',
         parameters=[{'use_sim_time': use_sim_time}]
     )
@@ -37,7 +37,8 @@ def generate_launch_description():
     path_node = Node(
         package=package_name,
         executable='path.py',
-        name=f'path_node',
+        name='path_node',
+        namespace='wheel',
         output='screen',
         parameters=[{'use_sim_time': use_sim_time}]
     )

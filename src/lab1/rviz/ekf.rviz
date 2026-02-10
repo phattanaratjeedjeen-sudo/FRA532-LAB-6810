@@ -7,6 +7,8 @@ Panels:
         - /Global Options1
         - /Status1
         - /Odometry1/Shape1
+        - /Path1
+        - /TF1
       Splitter Ratio: 0.6524216532707214
     Tree Height: 678
   - Class: rviz_common/Selection
@@ -116,7 +118,7 @@ Visualization Manager:
       Head Length: 0.20000000298023224
       Length: 0.30000001192092896
       Line Style: Billboards
-      Line Width: 0.05000000074505806
+      Line Width: 0.10000000149011612
       Name: Path
       Offset:
         X: 0
@@ -203,7 +205,7 @@ Visualization Manager:
   Value: true
   Views:
     Current:
-      Angle: 0
+      Angle: 0.009999999776482582
       Class: rviz_default_plugins/TopDownOrtho
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
@@ -250,5 +252,5 @@ Window Geometry:
   Views:
     collapsed: false
   Width: 1850
-  X: 1990
+  X: 70
   Y: 34

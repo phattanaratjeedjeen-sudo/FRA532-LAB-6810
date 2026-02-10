@@ -13,12 +13,17 @@ class RobotTFNode(Node):
         self.tf_broadcaster = TransformBroadcaster(self)
         self.static_tf_broadcaster = StaticTransformBroadcaster(self)
         self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
+        self.static_tf_publish()  # Publish static TF once at startup
         self.get_logger().info("robot_tf_node: begin")
 
 
     def odom_callback(self, msg: Odometry):
+        self.tf_publish(msg)
+
+
+    def tf_publish(self, msg: Odometry):
         t = TransformStamped()
-        t.header.stamp = self.get_clock().now().to_msg()
+        t.header.stamp = msg.header.stamp
         t.header.frame_id = 'odom'
         t.child_frame_id = 'base_link'
         t.transform.translation.x = msg.pose.pose.position.x
@@ -29,6 +34,7 @@ class RobotTFNode(Node):
         t.transform.rotation.w = msg.pose.pose.orientation.w
         self.tf_broadcaster.sendTransform(t)
 
+    def static_tf_publish(self):
         t = TransformStamped()
         t.header.stamp = self.get_clock().now().to_msg()
         t.header.frame_id = 'base_link'

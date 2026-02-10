@@ -11,11 +11,11 @@ r = 0.033 # wheel radius
 b = 0.16  # distance between wheels
 
 # process noise covariance
-Q = np.diag([0.07, 0.07, math.radians(2), 0.05, 0.05])**2 # x, y, theta, v, w
+Q = np.diag([0.07, 0.07, math.radians(2), 0.05, 0.05])**2             # x, y, theta, v, w
 
 # measurement noise covariance
 R_imu = np.diag([math.radians(1.5), 0.03])**2                         # theta, w
-R_odom = np.diag([0.05, 0.05, math.radians(1.5), 0.07, 0.07])**2                # x, y, yaw, v, w
+R_odom = np.diag([0.05, 0.05, math.radians(1.5), 0.07, 0.07])**2      # x, y, yaw, v, w
 
 def diffDriveModel(xEst, dt, u):
     wR = u[0,0]   
@@ -70,7 +70,7 @@ def ekf_update_imu(xPred, PPred, z):
 
 
 def ekf_update_odom(xPred, PPred, z):
-    # measure wR, wL for v, w
+    # measure x, y, yaw, v, w
     H = np.eye(5)
     zN = H @ xPred
     y = z - zN
@@ -84,20 +84,18 @@ class EKFOdomNode(Node):
     def __init__(self):
         super().__init__('ekf_odom_node')
         self.dt = 1/20 
-        self.z_wheel = None             # wheel measurement: wR, wL
         self.z_odom = None              # wheel odom measurement: x, y, yaw, v, w
         self.z_imu = None               # imu measurement: yaw, w
         self.u = np.zeros((2,1))        # control input: wR, wL
         self.x = np.zeros((5,1))        # states: x, y, yaw, v, w
         self.P = np.eye(5) * 0.0001     # initial covariance
-        # self.wheelAvai = False
         self.odomAvai = False
         self.imuAvai = False
         self.ns = self.get_namespace()
         if self.ns == '/':
             self.ns = None
 
-        # self.create_subscription(JointState, '/joint_states', self.joint_state_callback, 10)
+        self.create_subscription(JointState, '/joint_states', self.joint_state_callback, 10)
         self.create_subscription(Imu, '/imu', self.imu_callback, 10)
         self.create_subscription(Odometry, '/wheel/odom', self.wheel_odom_callback, 10)
         self.create_timer(self.dt, self.timer_callback)
@@ -115,12 +113,11 @@ class EKFOdomNode(Node):
         self.z_odom = np.array([[x], [y], [yaw], [v], [w]])
         self.odomAvai = True
 
+
     def joint_state_callback(self, msg: JointState):
         wL = msg.velocity[0]
         wR = msg.velocity[1]
-        self.z_wheel = np.array([[wR], [wL]])
         self.u = np.array([[wR], [wL]])
-        self.wheelAvai = True
 
 
     def imu_callback(self, msg: Imu):

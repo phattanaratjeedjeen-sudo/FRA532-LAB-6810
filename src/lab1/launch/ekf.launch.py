@@ -19,7 +19,7 @@ def generate_launch_description():
     rviz_path = os.path.join(get_package_share_directory(package_name), "rviz", "ekf.rviz")
     use_sim_time = True
     seq = LaunchConfiguration('seq')
-    bag_path = [os.path.join(os.path.expanduser("~"), "mobile_robot", "FRA532_LAB1_DATASET"), '/fibo_floor3_seq', seq]
+    bag_path = [os.path.join(os.path.expanduser("~"), "FRA532-LAB-6810", "FRA532_LAB1_DATASET"), '/fibo_floor3_seq', seq]
         
     bag_play = ExecuteProcess(
         cmd=['ros2', 'bag', 'play', bag_path, '--clock',],
@@ -29,7 +29,7 @@ def generate_launch_description():
     odom_node = Node(
         package=package_name,
         executable='wheel_odom.py',
-        name=f'wheel_odom_node',
+        name='wheel_odom_node',
         output='screen',
         parameters=[{'use_sim_time': use_sim_time}]
     )
@@ -37,7 +37,7 @@ def generate_launch_description():
     ekf_node = Node(
         package=package_name,
         executable='ekf_odom.py',
-        name=f'ekf_odom_node',
+        name='ekf_odom_node',
         output='screen',
         parameters=[{'use_sim_time': use_sim_time}]
     )
@@ -57,6 +57,7 @@ def generate_launch_description():
         name='robot_tf_node',
         output='screen',
         namespace='ekf',
+        parameters=[{'use_sim_time': use_sim_time}]
     )
 
     rviz = ExecuteProcess(
