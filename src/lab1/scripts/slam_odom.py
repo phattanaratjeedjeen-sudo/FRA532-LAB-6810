@@ -17,7 +17,7 @@ Q = np.diag([0.07, 0.07, math.radians(2), 0.05, 0.05])**2             # x, y, th
 # measurement noise covariance
 R_imu = np.diag([math.radians(1.5), 0.03])**2                         # theta, w
 R_odom = np.diag([0.05, 0.05, math.radians(1.5), 0.07, 0.07])**2      # x, y, yaw, v, w
-R_slam = np.diag([0.03, 0.03, math.radians(1.2)])**2                  # x, y, yaw
+R_slam = np.diag([0.003, 0.003, math.radians(1.0)])**2                  # x, y, yaw
 
 
 def diffDriveModel(xEst, dt, u):
@@ -158,15 +158,15 @@ class SlamOdomNode(Node):
 
     def timer_callback(self):
         self.x, self.P = ekf_predict(self.x, self.P, self.u, self.dt) 
+        if self.slamAvai and self.z_slam is not None:
+            self.x, self.P = ekf_update_slam(self.x, self.P, self.z_slam)
+            self.slamAvai = False
         if self.odomAvai and self.z_odom is not None:
             self.x, self.P = ekf_update_odom(self.x, self.P, self.z_odom) 
             self.odomAvai = False
         if self.imuAvai and self.z_imu is not None:
             self.x, self.P = ekf_update_imu(self.x, self.P, self.z_imu)     
             self.imuAvai = False
-        if self.slamAvai and self.z_slam is not None:
-            self.x, self.P = ekf_update_slam(self.x, self.P, self.z_slam)
-            self.slamAvai = False
         self.pub_odom()
 
 
