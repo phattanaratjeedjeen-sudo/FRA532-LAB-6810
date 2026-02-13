@@ -20,17 +20,24 @@ def generate_launch_description():
     use_sim_time = True
     seq = LaunchConfiguration('seq')
     bag_path = [os.path.join(os.path.expanduser("~"), "FRA532-LAB-6810", "FRA532_LAB1_DATASET"), '/fibo_floor3_seq', seq]
+    plot_path = os.path.join(get_package_share_directory(package_name), "plotjuggler", "ekf_odom.xml")
         
+    plot = ExecuteProcess(
+        cmd=['ros2', 'run', 'plotjuggler', 'plotjuggler', '-l', plot_path],
+        output='screen'
+    )
+
     bag_play = ExecuteProcess(
         cmd=['ros2', 'bag', 'play', bag_path, '--clock',],
         output='screen'
     )
 
-    odom_node = Node(
+    wheel_odom_node = Node(
         package=package_name,
         executable='wheel_odom.py',
         name='wheel_odom_node',
         output='screen',
+        namespace='wheel',
         parameters=[{'use_sim_time': use_sim_time}]
     )
 
@@ -39,6 +46,7 @@ def generate_launch_description():
         executable='ekf_odom.py',
         name='ekf_odom_node',
         output='screen',
+        namespace='ekf',
         parameters=[{'use_sim_time': use_sim_time}]
     )
         
@@ -67,10 +75,11 @@ def generate_launch_description():
 
     launch_description.add_action(seq_arg)
     launch_description.add_action(bag_play)
-    launch_description.add_action(odom_node)
     launch_description.add_action(ekf_node)
+    launch_description.add_action(wheel_odom_node)
     launch_description.add_action(path_node)
     launch_description.add_action(tf_node)
     launch_description.add_action(rviz)
+    launch_description.add_action(plot)
 
     return launch_description

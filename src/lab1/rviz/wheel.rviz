@@ -9,6 +9,7 @@ Panels:
         - /Grid1
         - /Odometry1/Shape1
         - /TF1
+        - /TF1/Frames1
       Splitter Ratio: 0.6524216532707214
     Tree Height: 678
   - Class: rviz_common/Selection
@@ -141,11 +142,11 @@ Visualization Manager:
       Enabled: true
       Frame Timeout: 15
       Frames:
-        All Enabled: true
+        All Enabled: false
         base_link:
           Value: true
         base_scan:
-          Value: true
+          Value: false
         odom:
           Value: true
       Marker Scale: 5
@@ -252,5 +253,5 @@ Window Geometry:
   Views:
     collapsed: false
   Width: 1850
-  X: 70
+  X: 1990
   Y: 34

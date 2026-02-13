@@ -13,7 +13,7 @@ class RobotTFNode(Node):
         self.tf_broadcaster = TransformBroadcaster(self)
         self.static_tf_broadcaster = StaticTransformBroadcaster(self)
         self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
-        self.static_tf_publish()  # Publish static TF once at startup
+        self.static_tf_publish() 
         self.get_logger().info("robot_tf_node: begin")
 
 

@@ -20,7 +20,13 @@ def generate_launch_description():
     use_sim_time = True
     rviz_path = os.path.join(get_package_share_directory(package_name), "rviz", "wheel.rviz")
     bag_path = [os.path.join(os.path.expanduser("~"), "FRA532-LAB-6810", "FRA532_LAB1_DATASET"), '/fibo_floor3_seq', seq]
+    plot_path = os.path.join(get_package_share_directory(package_name), "plotjuggler", "wheel_odom.xml")
         
+    plot = ExecuteProcess(
+        cmd=['ros2', 'run', 'plotjuggler', 'plotjuggler', '-l', plot_path],
+        output='screen'
+    )
+
     bag_play = ExecuteProcess(
         cmd=['ros2', 'bag', 'play', bag_path, '--clock',],
         output='screen'
@@ -63,5 +69,6 @@ def generate_launch_description():
     launch_description.add_action(tf_node)
     launch_description.add_action(path_node)
     launch_description.add_action(rviz)
+    launch_description.add_action(plot)
 
     return launch_description

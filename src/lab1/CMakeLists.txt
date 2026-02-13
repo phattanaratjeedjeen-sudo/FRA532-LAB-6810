@@ -30,7 +30,6 @@ install(PROGRAMS
   scripts/path.py
   scripts/wheel_odom.py
   scripts/ekf_odom.py
-  scripts/slam_odom.py
   scripts/robot_tf.py
   DESTINATION lib/${PROJECT_NAME}
 )
@@ -55,6 +54,7 @@ install(DIRECTORY
   launch
   rviz
   config
+  plotjuggler
   DESTINATION share/${PROJECT_NAME})
 
 ament_package()
