@@ -17,21 +17,29 @@ class wheelOdomNode(Node):
         self.x = np.zeros((3,1))  # states: x, y, yaw
         self.u = np.zeros((2,1))  # control inputs: v, w
         self.dt = 1/20
-        self.k = 30               # wheel vel compensate constant
 
         self.create_subscription(JointState, '/joint_states', self.joint_state_callback, 10)
         self.odom_publisher = self.create_publisher(Odometry, 'odom', 10)
 
 
     def joint_state_callback(self, msg: JointState):
-        wL = self.k * msg.velocity[0]   # left wheel vel
-        wR = self.k * msg.velocity[1]   # right wheel vel
+        thetaL = msg.position[0]   # left wheel angle
+        thetaR = msg.position[1]   # right wheel angle  
 
+        if not hasattr(self, 'thetaL_prev'):
+            self.thetaL_prev = thetaL
+            self.thetaR_prev = thetaR
+            return 
+        
+        wL = (thetaL - self.thetaL_prev) / self.dt   # left wheel vel
+        wR = (thetaR - self.thetaR_prev) / self.dt   # right wheel vel
         v = 0.5 * wheel_radius * (wL + wR)
         w = wheel_radius * (wR - wL) / wheel_base
 
         self.u = np.array([[v], [w]])
         self.x = self.cal_odometry(self.x, self.u, self.dt)
+        self.thetaL_prev = thetaL
+        self.thetaR_prev = thetaR
         self.pub_odom()
     
     
@@ -60,7 +68,9 @@ class wheelOdomNode(Node):
                       [math.sin(x[2,0]) * dt, 0],
                       [0, dt]])
         dx = B @ u
-        return x + dx
+        x = x + dx
+        x[2,0] = math.atan2(math.sin(x[2,0]), math.cos(x[2,0])) 
+        return x
 
 
     def pub_odom(self):

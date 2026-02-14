@@ -37,6 +37,7 @@ def generate_launch_description():
         executable='wheel_odom.py',
         name='wheel_odom_node',
         output='screen',
+        namespace='wheel',
         parameters=[{'use_sim_time': use_sim_time}]
     )
         

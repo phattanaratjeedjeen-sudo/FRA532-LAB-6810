@@ -31,6 +31,7 @@ install(PROGRAMS
   scripts/wheel_odom.py
   scripts/ekf_odom.py
   scripts/robot_tf.py
+  scripts/icp_odom.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
