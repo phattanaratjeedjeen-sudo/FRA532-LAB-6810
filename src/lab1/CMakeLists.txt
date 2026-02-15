@@ -30,8 +30,10 @@ install(PROGRAMS
   scripts/path.py
   scripts/wheel_odom.py
   scripts/ekf_odom.py
-  scripts/robot_tf.py
+  scripts/robot_tf_slam.py
+  scripts/robot_tf_icp.py
   scripts/icp_odom.py
+  scripts/mapper.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

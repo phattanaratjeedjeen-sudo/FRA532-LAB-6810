@@ -18,7 +18,7 @@ class EKFOdomNode(Node):
 
         # measurement noise covariance
         self.R_imu  = np.diag([math.radians(5.0)])**2                  # yaw
-        self.R_odom = np.diag([0.1, 0.1, math.radians(10.0)])**2      # x, y, yaw       
+        self.R_odom = np.diag([0.1, 0.1, math.radians(7.0)])**2      # x, y, yaw       
         
         self.dt = 1/20
         self.x = np.zeros((3,1))          # states: x, y, yaw
