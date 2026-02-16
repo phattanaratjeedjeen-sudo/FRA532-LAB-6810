@@ -15,8 +15,8 @@ Assignment: https://github.com/tanakon-apit/FRA532_LAB
 1. Clone respitory
     ```bash
     cd ~
-    git clone -b lab1 https://github.com/phattanaratjeedjeen-sudo/mobile_robot.git
-    cd ~/mobile_robot
+    git clone -b lab1 https://github.com/phattanaratjeedjeen-sudo/FRA532-LAB-6810.git
+    cd ~/FRA532-LAB-6810
     ```
 2. Build workspace
     ```bash
