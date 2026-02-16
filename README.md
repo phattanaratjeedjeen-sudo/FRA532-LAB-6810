@@ -606,9 +606,8 @@ The experimental results establish a clear performance hierarchy among odometry 
 - Simple kinematic integration with O(1) complexity
 - High update rates (20Hz) provide smooth pose estimates
 - Suitable for resource-constrained embedded systems
-- EKF adds minimal overhead (~5% CPU) while improving rotational accuracy by 15-26%
+- EKF adds minimal overhead while improving rotational accuracy by 15-26%
 
-**Recommendation:** Use ICP when accuracy is critical and computational resources are available (autonomous navigation, mapping). Use wheel/EKF for real-time control loops, resource-constrained systems, or when smooth high-rate estimates matter more than absolute accuracy.
 
 ### Environmental and Motion Dependencies
 
@@ -640,7 +639,6 @@ The results demonstrate strong environmental dependency:
 - Low wheel slip allows encoders to approach theoretical accuracy
 - ICP scan matching has minimal ambiguity
 
-**Practical Insight:** For aggressive mobile robot applications (fast turns, acceleration), invest in ICP or sensor fusion. For smooth motion profiles (warehouse AGVs, service robots), simpler encoder-based methods may suffice.
 
 ### Sensor Fusion: When Does EKF Help?
 
